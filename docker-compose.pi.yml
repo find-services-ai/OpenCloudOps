@@ -1,0 +1,37 @@
+# Raspberry Pi 5 overlay for the demo stack. Use it on top of docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.pi.yml up -d --build
+#
+# What it changes for a box that lives on a home network:
+#   - every port binds to 127.0.0.1 only. Reach the console from your phone or
+#     laptop over Tailscale (`tailscale serve`), not by opening ports on the LAN.
+#   - bots need OCC_INGEST_TOKEN to post to /fleet/events. Compose refuses to
+#     start without it, so the stack never comes up with ingest silently off.
+#   - Jaeger keeps traces in memory, so it gets a cap; the Pi has finite RAM.
+#
+# `!override` replaces the base file's port lists instead of appending to them.
+# It needs Docker Compose 2.24 or later (`docker compose version`).
+
+services:
+  opencloudops:
+    environment:
+      OCC_INGEST_TOKEN: ${OCC_INGEST_TOKEN:?set OCC_INGEST_TOKEN in .env (see .env.example)}
+      OCC_DEPLOY_ENV: pi
+    ports: !override
+      - "127.0.0.1:${OCC_PORT:-8081}:8081"
+    volumes:
+      # Edit firm.yaml / inventory.yaml on the Pi and restart; no rebuild needed.
+      - ./firm:/app/firm:ro
+    mem_limit: 512m
+
+  otel-collector:
+    ports: !override
+      - "127.0.0.1:4318:4318"
+    mem_limit: 256m
+
+  jaeger:
+    environment:
+      MEMORY_MAX_TRACES: "20000"
+    ports: !override
+      - "127.0.0.1:16686:16686"
+    mem_limit: 512m

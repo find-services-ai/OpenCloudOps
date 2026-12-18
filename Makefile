@@ -5,7 +5,7 @@ PORT ?= 8081
 GRAPH ?= reference-web-service
 ENV ?= dev
 
-.PHONY: help install test lint demo serve build up down logs trace iac guard clean examples
+.PHONY: help install test lint demo serve build up down logs trace iac guard clean examples pi-up pi-down pi-smoke
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -50,6 +50,18 @@ logs: ## Tail the audit trail
 
 trace: ## Print spans to the console for one request, without a collector
 	OCC_OTEL_CONSOLE=1 PYTHONPATH=. $(PY) -m opencloudops.cli plan $(GRAPH) --env $(ENV)
+
+PI_COMPOSE = docker compose -f docker-compose.yml -f docker-compose.pi.yml
+
+pi-up: ## Raspberry Pi: bring the stack up on 127.0.0.1 with ingest on (needs .env)
+	$(PI_COMPOSE) up -d --build
+	@echo "Console http://127.0.0.1:$(PORT)/console  (remote: tailscale serve, see docs/DEPLOY_PI.md)"
+
+pi-down: ## Raspberry Pi: stop the stack, keep the event log and memories
+	$(PI_COMPOSE) down
+
+pi-smoke: ## Raspberry Pi: check the running stack end to end
+	bash scripts/pi_smoke.sh http://127.0.0.1:$(PORT)
 
 clean: ## Remove generated output
 	rm -rf out build dist .pytest_cache .ruff_cache
